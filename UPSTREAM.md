@@ -42,6 +42,6 @@ When updating this project, compare both Streamyfin and Lunarr before applying c
 The MPL-2.0 license in this repository covers the Streamyfin-derived source files and
 this derivative's modifications. Native dependencies are separate works with their own
 licenses. The default Streamyfin MPVKit `0.41.0-av5` podspec declares GPL-3.0. The Android
-`dev.jdtech.mpv:libmpv:1.0.0` project metadata declares MIT for its wrapper, while bundled
+`dev.jdtech.mpv:libmpv:1.1.0` project metadata declares MIT for its wrapper, while bundled
 native mpv/FFmpeg components may carry additional obligations. Review the exact binaries
 before distributing an application binary. See `NOTICE.md`.

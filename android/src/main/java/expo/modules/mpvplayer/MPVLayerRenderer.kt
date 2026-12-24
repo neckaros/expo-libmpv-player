@@ -98,78 +98,84 @@ class MPVLayerRenderer(
         pendingToken = token
         val mpvOwner = if (owner == PlayerEngine.Owner.EMBEDDED_VIEW) MpvOwnership.Owner.EMBEDDED_VIEW else MpvOwnership.Owner.NATIVE_SESSION
         MpvOwnership.claim(mpvOwner, token) {
-            main.post {
-                if (pendingToken !== token) {
-                    MpvOwnership.release(token)
-                    return@post
-                }
-                pendingToken = null
-                activeToken = token
-                try {
-                    val instance = MPVLib.create(context)
-                    mpv = instance
-                    loadsIssued.set(0)
-                    filesStarted = 0
-                    instance.addObserver(this)
-
-                    // Give fontconfig stable writable config/cache locations.
-                    // libmpv 1.0 otherwise re-scans system fonts repeatedly on some
-                    // devices, which is costly during subtitle/seek activity.
-                    val mpvDir = File(context.getExternalFilesDir(null) ?: context.filesDir, "mpv")
-                    if (!mpvDir.exists()) mpvDir.mkdirs()
+            // Reading the certificate authorities takes over half a second on a TV box
+            // the first time: not on the main thread.
+            Thread {
+                val caBundle = CaBundle.path(context)
+                main.post {
+                    if (pendingToken !== token) {
+                        MpvOwnership.release(token)
+                        return@post
+                    }
+                    pendingToken = null
+                    activeToken = token
                     try {
-                        val cacheDir = context.cacheDir.absolutePath
-                        val configDir = (context.getExternalFilesDir(null) ?: context.filesDir).absolutePath
-                        Os.setenv("XDG_CACHE_HOME", cacheDir, true)
-                        Os.setenv("XDG_CONFIG_HOME", configDir, true)
-                        Os.setenv("HOME", configDir, true)
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Could not configure fontconfig environment: ${e.message}")
-                    }
-                    instance.setOptionString("config", "yes")
-                    instance.setOptionString("config-dir", mpvDir.path)
+                        val instance = MPVLib.create(context)
+                        mpv = instance
+                        loadsIssued.set(0)
+                        filesStarted = 0
+                        instance.addObserver(this)
 
-                    instance.setOptionString("vo", voDriver)
-                    instance.setOptionString("gpu-context", "android")
-                    instance.setOptionString("opengl-es", "yes")
-                    instance.setOptionString("hwdec-codecs", "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1")
-                    instance.setOptionString("cache-pause-initial", "yes")
-                    when {
-                        // Decoded straight to the surface: no copy, no GPU rendering.
-                        voDriver == "mediacodec_embed" -> instance.setOptionString("hwdec", "mediacodec")
-                        isEmulator() -> instance.setOptionString("hwdec", "no")
-                        isTv -> {
-                            // Zero-copy mediacodec wedges some low-end TV SoCs;
-                            // copy mode is more robust and matches Lunarr 1.1.1.
-                            instance.setOptionString("hwdec", "mediacodec-copy")
-                            instance.setOptionString("profile", "fast")
-                            instance.setOptionString("demuxer-seekable-cache", "no")
-                            instance.setOptionString("audio-buffer", "0.5")
+                        // Give fontconfig stable writable config/cache locations.
+                        // libmpv 1.0 otherwise re-scans system fonts repeatedly on some
+                        // devices, which is costly during subtitle/seek activity.
+                        val mpvDir = File(context.getExternalFilesDir(null) ?: context.filesDir, "mpv")
+                        if (!mpvDir.exists()) mpvDir.mkdirs()
+                        try {
+                            val cacheDir = context.cacheDir.absolutePath
+                            val configDir = (context.getExternalFilesDir(null) ?: context.filesDir).absolutePath
+                            Os.setenv("XDG_CACHE_HOME", cacheDir, true)
+                            Os.setenv("XDG_CONFIG_HOME", configDir, true)
+                            Os.setenv("HOME", configDir, true)
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Could not configure fontconfig environment: ${e.message}")
                         }
-                        else -> instance.setOptionString("hwdec", "mediacodec-copy")
+                        instance.setOptionString("config", "yes")
+                        instance.setOptionString("config-dir", mpvDir.path)
+                        caBundle?.let { instance.setOptionString("tls-ca-file", it) }
+
+                        instance.setOptionString("vo", voDriver)
+                        instance.setOptionString("gpu-context", "android")
+                        instance.setOptionString("opengl-es", "yes")
+                        instance.setOptionString("hwdec-codecs", "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1")
+                        instance.setOptionString("cache-pause-initial", "yes")
+                        when {
+                            // Decoded straight to the surface: no copy, no GPU rendering.
+                            voDriver == "mediacodec_embed" -> instance.setOptionString("hwdec", "mediacodec")
+                            isEmulator() -> instance.setOptionString("hwdec", "no")
+                            isTv -> {
+                                // Zero-copy mediacodec wedges some low-end TV SoCs;
+                                // copy mode is more robust and matches Lunarr 1.1.1.
+                                instance.setOptionString("hwdec", "mediacodec-copy")
+                                instance.setOptionString("profile", "fast")
+                                instance.setOptionString("demuxer-seekable-cache", "no")
+                                instance.setOptionString("audio-buffer", "0.5")
+                            }
+                            else -> instance.setOptionString("hwdec", "mediacodec-copy")
+                        }
+                        instance.setOptionString("hr-seek", "no")
+                        instance.setOptionString("hr-seek-framedrop", "yes")
+                        instance.setOptionString("sub-scale-with-window", "no")
+                        instance.setOptionString("sub-use-margins", "no")
+                        instance.setOptionString("subs-match-os-language", "yes")
+                        instance.setOptionString("subs-fallback", "yes")
+                        instance.setOptionString("sub-vsfilter-bidi-compat", "yes")
+                        instance.setOptionString("keep-open", "always")
+                        instance.setOptionString("force-window", "no")
+                        instance.initialize()
+                        if (muted) instance.setPropertyBoolean("mute", true)
+                        observeProperties()
+                        running = true
+                        surface?.takeIf { it.isValid }?.let(::attachSurface)
+                        onStarted()
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Failed to start mpv", e)
+                        delegate?.onError("Failed to start renderer: ${e.message}")
+                        activeToken?.let(MpvOwnership::release)
+                        activeToken = null
                     }
-                    instance.setOptionString("hr-seek", "no")
-                    instance.setOptionString("hr-seek-framedrop", "yes")
-                    instance.setOptionString("sub-scale-with-window", "no")
-                    instance.setOptionString("sub-use-margins", "no")
-                    instance.setOptionString("subs-match-os-language", "yes")
-                    instance.setOptionString("subs-fallback", "yes")
-                    instance.setOptionString("sub-vsfilter-bidi-compat", "yes")
-                    instance.setOptionString("keep-open", "always")
-                    instance.setOptionString("force-window", "no")
-                    instance.initialize()
-                    if (muted) instance.setPropertyBoolean("mute", true)
-                    observeProperties()
-                    running = true
-                    surface?.takeIf { it.isValid }?.let(::attachSurface)
-                    onStarted()
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to start mpv", e)
-                    delegate?.onError("Failed to start renderer: ${e.message}")
-                    activeToken?.let(MpvOwnership::release)
-                    activeToken = null
                 }
-            }
+            }.also { it.isDaemon = true }.start()
         }
     }
 
@@ -500,22 +506,22 @@ class MPVLayerRenderer(
             }
             MPVLib.MPV_EVENT_SEEK -> { seeking = true; loading = true; main.post { delegate?.onLoadingChanged(true) } }
             MPVLib.MPV_EVENT_PLAYBACK_RESTART -> { seeking = false; if (loading) { loading = false; main.post { delegate?.onLoadingChanged(false) } } }
-            MPVLib.MPV_EVENT_END_FILE -> {
-                // Genuine EOF is emitted via the eof-reached property. END_FILE
-                // also fires for stop/reload, so do not dispatch onEnd here.
-                seeking = false
-                // A file that never loaded failed to open (an unreachable URL, an
-                // HTTP error), unless a newer load stopped it.
-                if (running && !fileLoaded && filesStarted == loadsIssued.get()) {
-                    fileLoaded = true
-                    main.post { delegate?.onError("Failed to open the file") }
-                }
-            }
             MPVLib.MPV_EVENT_START_FILE -> {
                 seeking = false
                 filesStarted += 1
                 fileLoaded = false
             }
+        }
+    }
+    override fun eventEndFile(reason: Int, error: Int) {
+        // Genuine EOF is emitted via the eof-reached property. END_FILE
+        // also fires for stop/reload, so do not dispatch onEnd here.
+        seeking = false
+        // A file that never loaded failed to open (an unreachable URL, an
+        // HTTP error), unless a newer load stopped it.
+        if (running && !fileLoaded && filesStarted == loadsIssued.get()) {
+            fileLoaded = true
+            main.post { delegate?.onError("Failed to open the file") }
         }
     }
 

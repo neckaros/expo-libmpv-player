@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.6 - 2026-12-24
+
+> **Native rebuild required:** This release changes Android native code and cannot be
+> delivered through an OTA update alone. Rebuild development clients and production apps;
+> use `npx expo prebuild --clean` only when native directories are generated.
+
+### Changed
+
+- Android: `dev.jdtech.mpv:libmpv` 1.1.0 (mpv 0.42, FFmpeg 9.0.2, mbedtls 3.6.7). It must be
+  compiled against Android SDK 37: the config plugin raises `android.compileSdkVersion` to 37
+  when it is lower. Projects that don't use the plugin set it themselves. The devices
+  supported don't change (`minSdkVersion` 26).
+- Android: HTTPS certificates are now verified, against Android's system certificate
+  authorities. They were not verified before: a server with a self-signed or invalid
+  certificate no longer plays.
+- Android: mpv's log is no longer written to logcat, where it named the URLs being played.
+
+### Fixed
+
+- Android: HTTPS files and streams hung while opening on devices with a Linux kernel older
+  than 5.6 (Android TV boxes such as the NVIDIA SHIELD): mbedtls 3.6.6 read `/dev/random`,
+  which blocks there once the kernel runs out of entropy.
+
 ## 0.2.5 - 2026-11-07
 
 > **Native rebuild required:** This release changes Android native code and cannot be
