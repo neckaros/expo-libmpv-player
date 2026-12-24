@@ -15,7 +15,7 @@ output paths, hardware decoding and technical playback information.
 | --- | --- | ---: | --- |
 | iOS | MPVKit / libmpv + AVSampleBufferDisplayLayer | iOS 15.1 | PiP; VideoToolbox; EDR requested on iOS 17+ |
 | tvOS | MPVKit / libmpv + AVSampleBufferDisplayLayer | tvOS 15.1 | HDR display criteria path on tvOS 17+ |
-| Android | `dev.jdtech.mpv:libmpv:1.0.0` | API 26 | MediaCodec hardware decode path; PiP |
+| Android | `dev.jdtech.mpv:libmpv:1.1.0` | API 26 | MediaCodec hardware decode path; PiP |
 | Web | no libmpv | — | Explicit unsupported fallback |
 
 ## Installation
@@ -41,7 +41,8 @@ The plugin configures the native dependencies and PiP requirements that the sour
 1. Adds Streamyfin's MPVKit `0.41.0-av5` podspec to the iOS Podfile by default.
 2. Enables the iOS `audio` background mode used by playback/PiP.
 3. Sets `android:supportsPictureInPicture="true"` on Android `MainActivity`.
-4. Pins Android NDK `29.0.14206865` for compatibility with `dev.jdtech.mpv:libmpv:1.0.0`.
+4. Pins Android NDK `29.0.14206865` for compatibility with `dev.jdtech.mpv:libmpv:1.1.0`.
+5. Raises Android `compileSdkVersion` to 37, which `dev.jdtech.mpv:libmpv:1.1.0` requires (`minSdkVersion` and `targetSdkVersion` are unchanged).
 
 Then generate/rebuild native projects:
 
@@ -254,7 +255,7 @@ matter for the application that links and ships the static framework. If you nee
 license profile, point `mpvKitPodspecUrl` at a compatible build/fork and verify that it still
 contains the `vo_avfoundation` functionality this module expects.
 
-The Android `dev.jdtech.mpv:libmpv:1.0.0` Maven artifact declares an MIT license for its
+The Android `dev.jdtech.mpv:libmpv:1.1.0` Maven artifact declares an MIT license for its
 wrapper/project metadata, while its bundled native mpv/FFmpeg components can carry their own
 license obligations. Review the exact binaries you distribute. See [`NOTICE.md`](./NOTICE.md).
 

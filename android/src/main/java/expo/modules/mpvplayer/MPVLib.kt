@@ -12,6 +12,8 @@ class MPVLib private constructor(private val instance: LibMPV) {
         fun eventProperty(property: String, value: String)
         fun eventProperty(property: String, value: Double)
         fun event(eventId: Int)
+        /** A file ended (MPV_END_FILE_REASON_*, MPV_ERROR_*): libmpv sends it here, not to [event]. */
+        fun eventEndFile(reason: Int, error: Int)
     }
 
     private val observers = mutableListOf<EventObserver>()
@@ -22,6 +24,7 @@ class MPVLib private constructor(private val instance: LibMPV) {
         override fun eventProperty(property: String, value: String) = dispatch { it.eventProperty(property, value) }
         override fun eventProperty(property: String, value: Double) = dispatch { it.eventProperty(property, value) }
         override fun event(eventId: Int) = dispatch { it.event(eventId) }
+        override fun eventEndFile(reason: Int, error: Int) = dispatch { it.eventEndFile(reason, error) }
         private inline fun dispatch(block: (EventObserver) -> Unit) {
             synchronized(observers) { observers.forEach(block) }
         }
@@ -57,13 +60,15 @@ class MPVLib private constructor(private val instance: LibMPV) {
     companion object {
         fun create(context: Context): MPVLib {
             val lib = LibMPV.create(context) ?: throw IllegalStateException("LibMPV.create returned null")
+            // libmpv writes mpv's log to logcat, verbose by default. It names the URLs it
+            // opens, even in its errors, and those may carry credentials.
+            lib.requestLogMessages("no")
             val wrapper = MPVLib(lib)
             lib.addObserver(wrapper.libObserver)
             return wrapper
         }
         const val MPV_EVENT_SHUTDOWN = 1
         const val MPV_EVENT_START_FILE = 6
-        const val MPV_EVENT_END_FILE = 7
         const val MPV_EVENT_FILE_LOADED = 8
         const val MPV_EVENT_SEEK = 20
         const val MPV_EVENT_PLAYBACK_RESTART = 21

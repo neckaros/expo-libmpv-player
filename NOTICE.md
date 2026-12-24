@@ -23,7 +23,7 @@ MPVKit build. Compatibility requires the AVFoundation video-output functionality
 The Android module resolves:
 
 ```text
-dev.jdtech.mpv:libmpv:1.0.0
+dev.jdtech.mpv:libmpv:1.1.0
 ```
 
 The Maven project metadata declares the libmpv-android wrapper under the MIT license. The AAR

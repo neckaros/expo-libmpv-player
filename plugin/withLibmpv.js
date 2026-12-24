@@ -8,9 +8,13 @@ const {
 const DEFAULT_MPVKIT_PODSPEC =
   "https://raw.githubusercontent.com/streamyfin/MPVKit/0.41.0-av5/MPVKit.podspec";
 
-// dev.jdtech.mpv:libmpv:1.0.0 is built against a newer libc++; Expo's
+// dev.jdtech.mpv:libmpv:1.1.0 is built against a newer libc++; Expo's
 // older default NDK can crash at load time on __from_chars_floating_point.
 const DEFAULT_ANDROID_NDK_VERSION = "29.0.14206865";
+
+// dev.jdtech.mpv:libmpv:1.1.0 refuses to build into an app compiled against an
+// older SDK. It says nothing about the devices the app runs on (minSdkVersion).
+const MIN_ANDROID_COMPILE_SDK_VERSION = 37;
 
 function withMpvKitPod(config, options = {}) {
   const podspecUrl = options.mpvKitPodspecUrl || options.podspecUrl || DEFAULT_MPVKIT_PODSPEC;
@@ -52,6 +56,19 @@ function withAndroidNdk(config, options = {}) {
   });
 }
 
+function withAndroidCompileSdk(config) {
+  return withGradleProperties(config, (mod) => {
+    const props = mod.modResults;
+    const existing = props.find(
+      (item) => item.type === "property" && item.key === "android.compileSdkVersion",
+    );
+    const value = String(MIN_ANDROID_COMPILE_SDK_VERSION);
+    if (!existing) props.push({ type: "property", key: "android.compileSdkVersion", value });
+    else if (!(Number(existing.value) >= MIN_ANDROID_COMPILE_SDK_VERSION)) existing.value = value;
+    return mod;
+  });
+}
+
 function withIosBackgroundAudio(config, options = {}) {
   if (options.enablePictureInPicture === false) return config;
   return withInfoPlist(config, (mod) => {
@@ -85,6 +102,7 @@ function withAndroidPip(config, options = {}) {
 
 module.exports = function withLibmpv(config, options = {}) {
   config = withAndroidNdk(config, options);
+  config = withAndroidCompileSdk(config);
   config = withMpvKitPod(config, options);
   config = withIosBackgroundAudio(config, options);
   config = withAndroidPip(config, options);
@@ -93,3 +111,4 @@ module.exports = function withLibmpv(config, options = {}) {
 
 module.exports.DEFAULT_MPVKIT_PODSPEC = DEFAULT_MPVKIT_PODSPEC;
 module.exports.DEFAULT_ANDROID_NDK_VERSION = DEFAULT_ANDROID_NDK_VERSION;
+module.exports.MIN_ANDROID_COMPILE_SDK_VERSION = MIN_ANDROID_COMPILE_SDK_VERSION;
