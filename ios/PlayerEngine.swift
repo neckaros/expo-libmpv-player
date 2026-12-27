@@ -12,6 +12,8 @@ protocol MPVPlayerEngineDelegate: AnyObject {
     func engine(_ engine: MPVPlayerEngine, didChangePictureInPicture isActive: Bool)
     func engine(_ engine: MPVPlayerEngine, didFailWithError message: String)
     func engine(_ engine: MPVPlayerEngine, didDetectHDRMode mode: HDRMode, fps: Double)
+    /// The picture must be turned clockwise by this many degrees to be upright.
+    func engine(_ engine: MPVPlayerEngine, didChangeRotation degrees: Int)
     func engineDidReachEnd(_ engine: MPVPlayerEngine)
     func engine(_ engine: MPVPlayerEngine, requestsSeekTo position: Double)
     func engine(_ engine: MPVPlayerEngine, requestsSeekBy offset: Double)
@@ -35,6 +37,8 @@ final class MPVPlayerEngine: NSObject {
     private var zoomed = false
     private var shutDown = false
     private(set) var intendedPlayState = false
+    /// How much the picture must be turned clockwise to be upright, in degrees.
+    private(set) var rotation = 0
 
     override init() {
         displayLayer.videoGravity = .resizeAspect
@@ -191,6 +195,11 @@ extension MPVPlayerEngine: MPVLayerRendererDelegate {
     func renderer(_ renderer: MPVLayerRenderer, didBecomeTracksReady: Bool) { delegate?.engine(self, didBecomeTracksReady: didBecomeTracksReady) }
     func renderer(_ renderer: MPVLayerRenderer, didDetectHDRMode mode: HDRMode, fps: Double) { delegate?.engine(self, didDetectHDRMode: mode, fps: fps) }
     func renderer(_ renderer: MPVLayerRenderer, didSelectAudioOutput audioOutput: String) { configureAudioSession(); syncNowPlaying() }
+    func renderer(_ renderer: MPVLayerRenderer, didChangeRotation degrees: Int) {
+        guard degrees != rotation else { return }
+        rotation = degrees
+        delegate?.engine(self, didChangeRotation: degrees)
+    }
     func rendererDidReachEnd(_ renderer: MPVLayerRenderer) { delegate?.engineDidReachEnd(self) }
 }
 

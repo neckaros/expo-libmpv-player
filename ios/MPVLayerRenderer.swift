@@ -14,6 +14,7 @@ protocol MPVLayerRendererDelegate: AnyObject {
     func renderer(_ renderer: MPVLayerRenderer, didBecomeTracksReady: Bool)
     func renderer(_ renderer: MPVLayerRenderer, didDetectHDRMode mode: HDRMode, fps: Double)
     func renderer(_ renderer: MPVLayerRenderer, didSelectAudioOutput audioOutput: String)
+    func renderer(_ renderer: MPVLayerRenderer, didChangeRotation degrees: Int)
     func rendererDidReachEnd(_ renderer: MPVLayerRenderer)
 }
 
@@ -230,7 +231,7 @@ final class MPVLayerRenderer {
             ("duration", MPV_FORMAT_DOUBLE), ("time-pos", MPV_FORMAT_DOUBLE),
             ("pause", MPV_FORMAT_FLAG), ("track-list/count", MPV_FORMAT_INT64),
             ("paused-for-cache", MPV_FORMAT_FLAG), ("demuxer-cache-duration", MPV_FORMAT_DOUBLE),
-            ("current-ao", MPV_FORMAT_STRING),
+            ("current-ao", MPV_FORMAT_STRING), ("video-out-params/rotate", MPV_FORMAT_INT64),
         ]
         for (name, format) in properties { mpv_observe_property(handle, 0, name, format) }
     }
@@ -311,6 +312,13 @@ final class MPVLayerRenderer {
         case "track-list/count":
             var count: Int64 = 0; if getProperty(handle, name, MPV_FORMAT_INT64, &count) >= 0, count > 0 {
                 DispatchQueue.main.async { [weak self] in if let self { self.delegate?.renderer(self, didBecomeTracksReady: true) } }
+            }
+        case "video-out-params/rotate":
+            // The rotation mpv left to the video output: its own filter turns the frames
+            // decoded in software (0 here), never those of VideoToolbox, and the
+            // avfoundation output shows them as they are stored.
+            var degrees: Int64 = 0; if getProperty(handle, name, MPV_FORMAT_INT64, &degrees) >= 0 {
+                DispatchQueue.main.async { [weak self] in if let self { self.delegate?.renderer(self, didChangeRotation: Int(degrees)) } }
             }
         case "current-ao":
             if let ao = getStringProperty(handle, name) { DispatchQueue.main.async { [weak self] in if let self { self.delegate?.renderer(self, didSelectAudioOutput: ao) } } }
