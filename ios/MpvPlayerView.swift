@@ -50,9 +50,21 @@ class MpvPlayerView: ExpoView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        layoutDisplayLayer()
+    }
+
+    /// Fills the view with the layer, turned as the video asks: on its side, it is as wide
+    /// as the view is high.
+    private func layoutDisplayLayer() {
+        let layer = engine.displayLayer
+        let bounds = videoContainer.bounds
+        let onItsSide = abs(engine.rotation) % 180 == 90
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        engine.displayLayer.frame = videoContainer.bounds
-        engine.displayLayer.contentsScale = contentScaleFactor
+        // `frame` means nothing once the layer is turned.
+        layer.bounds = CGRect(origin: .zero, size: onItsSide ? CGSize(width: bounds.height, height: bounds.width) : bounds.size)
+        layer.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        layer.setAffineTransform(CGAffineTransform(rotationAngle: CGFloat(engine.rotation) * .pi / 180))
+        layer.contentsScale = contentScaleFactor
         CATransaction.commit()
     }
 
@@ -126,6 +138,7 @@ extension MpvPlayerView: MPVPlayerEngineDelegate {
         setDisplayCriteria(for: mode, fps: Float(fps))
         #endif
     }
+    func engine(_ engine: MPVPlayerEngine, didChangeRotation degrees: Int) { layoutDisplayLayer() }
     func engineDidReachEnd(_ engine: MPVPlayerEngine) { onEnd([:]) }
 }
 

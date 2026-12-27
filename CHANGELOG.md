@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.7 - 2026-12-27
+
+> **Native rebuild required:** This release changes iOS native code and cannot be
+> delivered through an OTA update alone. Rebuild development clients and production apps;
+> use `npx expo prebuild --clean` only when native directories are generated.
+
+### Fixed
+
+- iOS and tvOS: a video with a rotation, as those an iPhone records upright, was shown on
+  its side when decoded by VideoToolbox: mpv can't turn its frames, and the avfoundation
+  output ignores the rotation. The layer is now turned instead. Picture in Picture still
+  shows such a video as it is stored.
+
 ## 0.2.6 - 2026-12-24
 
 > **Native rebuild required:** This release changes Android native code and cannot be
